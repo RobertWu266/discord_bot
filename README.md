@@ -56,6 +56,31 @@ names, URLs, and blank lines together, then changes to **Copied**.
 
 The task columns contain native Google Sheets Boolean checkboxes.
 
+## Daily count
+
+The Apps Script records one snapshot row in
+[daily_count_church](https://docs.google.com/spreadsheets/d/1kRJeaoRCQsv0pIBPkh3tH0vHG8HHbk1HUeLgubS3L7I/edit)
+at 23:59 Asia/Taipei time each day. Each row contains:
+
+| Column | Value |
+| --- | --- |
+| A | 日期 |
+| B | 總人數 |
+| C | 晨興 |
+| D | 晚上生命讀經 |
+| E | 早上生命讀經 |
+| F | 家聚會 |
+| G | 傳福音 |
+| H | 主日_僅限小羊 |
+
+The task totals count checked boxes only for rows with a registered name. A
+second run on the same date updates the existing row instead of appending a
+duplicate. After the scheduled snapshot is saved, the source task checkboxes in
+`C2:H501` are reset to unchecked for the next day. The manual
+`recordDailyCount` function records without clearing them. Google can run an
+Apps Script time trigger slightly after its scheduled time; the trigger is set
+for 23:59 and never intentionally runs early.
+
 ## Deploy the updated Apps Script backend
 
 The frontend requires the matching backend version in
@@ -63,10 +88,15 @@ The frontend requires the matching backend version in
 
 1. Open the existing project at https://script.google.com.
 2. Replace its `Code.gs` with [`backend/Code.gs`](backend/Code.gs).
-3. Select **Deploy → Manage deployments**.
-4. Edit the active web app deployment.
-5. Choose **New version**, then **Deploy**.
-6. Keep **Execute as: Me** and **Who has access: Anyone**.
+3. Open **Project Settings**, enable **Show "appsscript.json" manifest file in
+   editor**, and replace it with [`backend/appsscript.json`](backend/appsscript.json).
+4. Select **Deploy → Manage deployments**.
+5. Edit the active web app deployment.
+6. Choose **New version**, then **Deploy**.
+7. Keep **Execute as: Me** and **Who has access: Anyone**.
+8. Select `setupDailyCountTrigger` from the function menu and click **Run** once.
+   Approve the requested spreadsheet and trigger permissions. Do not run it a
+   second time unless you want to replace the existing schedule.
 
 The existing `/exec` URL normally remains unchanged.
 
