@@ -1,7 +1,7 @@
-import { BackendClient, validateBackendUrl } from "./api.js?v=4";
-import { copyText } from "./clipboard.js?v=4";
-import { buildTaskLinks, parseRoute } from "./routes.js?v=4";
-import { CONFIG } from "./config.js?v=4";
+import { BackendClient, validateBackendUrl } from "./api.js?v=5";
+import { copyText } from "./clipboard.js?v=5";
+import { buildTaskLinks, formatTaskOutput, parseRoute } from "./routes.js?v=5";
+import { CONFIG } from "./config.js?v=5";
 
 const elements = {
   title: document.querySelector("#page-title"),
@@ -34,39 +34,37 @@ function showError(message) {
 
 function renderLinks(userID) {
   elements.links.replaceChildren();
-  for (const { label, url } of buildTaskLinks(CONFIG.siteBaseUrl, userID)) {
+  const links = buildTaskLinks(CONFIG.siteBaseUrl, userID);
+  for (const { label, url } of links) {
     const item = document.createElement("div");
     item.className = "task-link";
 
     const name = document.createElement("strong");
     name.textContent = label;
 
-    const controls = document.createElement("div");
-    controls.className = "task-link-controls";
-
     const link = document.createElement("a");
     link.href = url;
     link.textContent = url;
 
-    const copy = document.createElement("button");
-    copy.type = "button";
-    copy.className = "copy-button";
-    copy.textContent = "Copy";
-    copy.addEventListener("click", async () => {
-      copy.disabled = true;
-      try {
-        await copyText(url);
-        copy.textContent = "Copied";
-      } catch (error) {
-        copy.disabled = false;
-        setStatus(error.message, "error");
-      }
-    });
-
-    controls.append(link, copy);
-    item.append(name, controls);
+    item.append(name, link);
     elements.links.append(item);
   }
+
+  const copyAll = document.createElement("button");
+  copyAll.type = "button";
+  copyAll.className = "copy-all-button";
+  copyAll.textContent = "Copy";
+  copyAll.addEventListener("click", async () => {
+    copyAll.disabled = true;
+    try {
+      await copyText(formatTaskOutput(links));
+      copyAll.textContent = "Copied";
+    } catch (error) {
+      copyAll.disabled = false;
+      setStatus(error.message, "error");
+    }
+  });
+  elements.links.append(copyAll);
 }
 
 function showRegistration() {
