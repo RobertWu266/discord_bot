@@ -58,25 +58,27 @@ The task columns contain native Google Sheets Boolean checkboxes.
 
 ## Daily count
 
-The Apps Script records one snapshot row in
+The Apps Script records four snapshot rows in
 [daily_count_church](https://docs.google.com/spreadsheets/d/1kRJeaoRCQsv0pIBPkh3tH0vHG8HHbk1HUeLgubS3L7I/edit)
-at 23:59 Asia/Taipei time each day. Each row contains:
+at 23:59 Asia/Taipei time each day, one each for `brother`, `sister`,
+`male`, and `female`. Each row contains:
 
 | Column | Value |
 | --- | --- |
-| A | 日期 |
-| B | 總人數 |
-| C | 晨興 |
-| D | 晚上生命讀經 |
-| E | 早上生命讀經 |
-| F | 家聚會 |
-| G | 傳福音 |
-| H | 主日_僅限小羊 |
+| A | 日期（`MMdd`，例如 `0727`） |
+| B | 分類 |
+| C | 總人數 |
+| D | 晨興 |
+| E | 晚上生命讀經 |
+| F | 早上生命讀經 |
+| G | 家聚會 |
+| H | 傳福音 |
+| I | 主日_僅限小羊 |
 
-The task totals count checked boxes only for rows with a registered name. A
-second run on the same date updates the existing row instead of appending a
-duplicate. After the scheduled snapshot is saved, the source task checkboxes in
-`C2:H501` are reset to unchecked for the next day. The manual
+Each class total and its six task totals count only named source rows with that
+property. A second run on the same date updates the same four rows instead of
+appending duplicates. After the scheduled snapshot is saved, the source task
+checkboxes in `C2:H501` are reset to unchecked for the next day. The manual
 `recordDailyCount` function records without clearing them. Google can run an
 Apps Script time trigger slightly after its scheduled time; the trigger is set
 for 23:59 and never intentionally runs early.
