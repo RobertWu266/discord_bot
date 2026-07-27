@@ -4,6 +4,7 @@ import {
   assertThrows,
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { BackendClient, buildRequestUrl, validateBackendUrl } from "./api.js";
+import { copyText } from "./clipboard.js";
 import { buildTaskLinks, parseRoute, TASKS } from "./routes.js";
 
 const BACKEND_URL =
@@ -35,6 +36,7 @@ Deno.test("parses the required task URL", () => {
       mode: "check",
       userID: 12,
       task: "morning_revival",
+      taskLabel: "晨興",
     },
   );
 });
@@ -42,7 +44,21 @@ Deno.test("parses the required task URL", () => {
 Deno.test("prints the required six task links", () => {
   const links = buildTaskLinks(SITE_URL, 12);
   assertEquals(links.length, 6);
-  assertEquals(links.map((item) => item.task), TASKS);
+  assertEquals(
+    links.map((item) => item.task),
+    TASKS.map((task) => task.key),
+  );
+  assertEquals(
+    links.map((item) => item.label),
+    [
+      "晨興",
+      "晚上生命讀經",
+      "早上生命讀經",
+      "家聚會",
+      "傳福音",
+      "主日_僅限小羊",
+    ],
+  );
   assertEquals(
     links[5].url,
     `${SITE_URL}userID=12#task=sunday_meeting`,
@@ -140,4 +156,20 @@ Deno.test("surfaces backend validation errors", async () => {
     Error,
     "userID not founded",
   );
+});
+
+Deno.test("copies a generated task URL", async () => {
+  let copiedValue = "";
+  await copyText(`${SITE_URL}userID=12#task=preach`, {
+    navigatorImpl: {
+      clipboard: {
+        writeText: (value) => {
+          copiedValue = value;
+          return Promise.resolve();
+        },
+      },
+    },
+    documentImpl: {},
+  });
+  assertEquals(copiedValue, `${SITE_URL}userID=12#task=preach`);
 });

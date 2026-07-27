@@ -13,14 +13,17 @@ second confirmation button.
 https://robertwu266.github.io/discord_bot/userID=12#task=morning_revival
 ```
 
-The `userID` is the spreadsheet row number. The task must be one of:
+The `userID` is the spreadsheet row number. URLs keep the English task keys,
+while the site and spreadsheet display Traditional Chinese labels:
 
-- `morning_revival`
-- `night_life_study`
-- `morning_life_study`
-- `home_meeting`
-- `preach`
-- `sunday_meeting`
+| URL task key | Display label |
+| --- | --- |
+| `morning_revival` | `晨興` |
+| `night_life_study` | `晚上生命讀經` |
+| `morning_life_study` | `早上生命讀經` |
+| `home_meeting` | `家聚會` |
+| `preach` | `傳福音` |
+| `sunday_meeting` | `主日_僅限小羊` |
 
 An unknown row prints `userID not founded`; an unknown task prints
 `task not founded`.
@@ -34,8 +37,9 @@ https://robertwu266.github.io/discord_bot/
 The user enters a name and one property: `brother`, `sister`, `male`, or
 `female`. The backend writes the first empty row and uses that row number as the
 private implementation value for `userID`. The page does not print the ID by
-itself; it prints each task name and its complete task URL, separated by a blank
-line.
+itself; it prints each Chinese task name and its complete task URL, separated by
+a blank line. Each URL has a **Copy** button that changes to **Copied** after a
+successful clipboard write.
 
 ## Sheet schema
 
@@ -43,12 +47,12 @@ line.
 | --- | --- |
 | A | `name` |
 | B | `property` |
-| C | `morning_revival` |
-| D | `night_life_study` |
-| E | `morning_life_study` |
-| F | `home_meeting` |
-| G | `preach` |
-| H | `sunday_meeting` |
+| C | `晨興` |
+| D | `晚上生命讀經` |
+| E | `早上生命讀經` |
+| F | `家聚會` |
+| G | `傳福音` |
+| H | `主日_僅限小羊` |
 
 The task columns contain native Google Sheets Boolean checkboxes.
 
