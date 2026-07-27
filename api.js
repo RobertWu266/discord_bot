@@ -20,10 +20,17 @@ export function validateBackendUrl(value) {
   return url;
 }
 
-export function buildRequestUrl(backendUrl, action, username, callbackName) {
+export function buildRequestUrl(
+  backendUrl,
+  action,
+  parameters,
+  callbackName,
+) {
   const url = validateBackendUrl(backendUrl);
   url.searchParams.set("action", action);
-  url.searchParams.set("username", String(username ?? "").trim());
+  for (const [key, value] of Object.entries(parameters)) {
+    url.searchParams.set(key, String(value ?? "").trim());
+  }
   url.searchParams.set("callback", callbackName);
   url.searchParams.set("_", String(Date.now()));
   return url.toString();
@@ -38,7 +45,7 @@ export function createJsonpTransport({
     new Promise((resolve, reject) => {
       callbackSequence += 1;
       const callbackName =
-        `__sheetToggleCallback_${Date.now()}_${callbackSequence}`;
+        `__sheetTaskCallback_${Date.now()}_${callbackSequence}`;
       const script = documentImpl.createElement("script");
       const cleanup = () => {
         clearTimeout(timeout);
@@ -72,25 +79,20 @@ export class BackendClient {
     this.transport = transport;
   }
 
-  status(username) {
-    return this.#request("status", username);
+  check(userID, task) {
+    return this.#request("check", { userID, task });
   }
 
-  toggle(username) {
-    return this.#request("toggle", username);
+  register(name, property) {
+    return this.#request("register", { name, property });
   }
 
-  async #request(action, username) {
-    const normalizedUsername = String(username ?? "").trim();
-    if (!normalizedUsername) {
-      throw new Error("Enter a username.");
-    }
-
+  async #request(action, parameters) {
     const payload = await this.transport((callbackName) =>
       buildRequestUrl(
         this.backendUrl,
         action,
-        normalizedUsername,
+        parameters,
         callbackName,
       )
     );
@@ -98,13 +100,6 @@ export class BackendClient {
     if (!payload?.ok) {
       throw new Error(payload?.error?.message ?? "The request failed.");
     }
-    if (typeof payload.enabled !== "boolean") {
-      throw new Error("The backend returned an invalid Boolean value.");
-    }
-
-    return {
-      username: String(payload.username),
-      enabled: payload.enabled,
-    };
+    return payload;
   }
 }

@@ -3,8 +3,23 @@ const APP_CONFIG = Object.freeze({
   sheetName: "Sheet1",
   firstDataRow: 2,
   maximumDataRows: 500,
-  toggleCooldownSeconds: 3,
 });
+
+const TASKS = Object.freeze([
+  "morning_revival",
+  "night_life_study",
+  "morning_life_study",
+  "home_meeting",
+  "preach",
+  "sunday_meeting",
+]);
+
+const PROPERTIES = Object.freeze([
+  "brother",
+  "sister",
+  "male",
+  "female",
+]);
 
 function doGet(event) {
   const parameters = event && event.parameter ? event.parameter : {};
@@ -33,74 +48,123 @@ function doGet(event) {
 
 function routeRequest_(parameters) {
   const action = String(parameters.action || "").toLowerCase();
-  const username = validateUsername_(parameters.username);
-
-  if (action === "status") {
-    return publicUser_(findUser_(username));
+  if (action === "check") {
+    return checkTask_(
+      validateUserID_(parameters.userID),
+      validateTask_(parameters.task),
+    );
   }
-  if (action === "toggle") {
-    return publicUser_(toggleUser_(username));
+  if (action === "register") {
+    return registerUser_(
+      validateName_(parameters.name),
+      validateProperty_(parameters.property),
+    );
   }
-
-  throw apiError_("INVALID_ACTION", "The requested action is not allowed.");
+  throw apiError_("INVALID_ACTION", "action not founded");
 }
 
-function findUser_(username) {
-  const sheet = getSheet_();
-  const lastRow = Math.min(
-    sheet.getLastRow(),
-    APP_CONFIG.firstDataRow + APP_CONFIG.maximumDataRows - 1,
-  );
-  if (lastRow < APP_CONFIG.firstDataRow) {
-    throw apiError_("NOT_FOUND", "Username not found.");
-  }
-
-  const rowCount = lastRow - APP_CONFIG.firstDataRow + 1;
-  const values = sheet
-    .getRange(APP_CONFIG.firstDataRow, 1, rowCount, 2)
-    .getValues();
-  const wanted = username.toLowerCase();
-  const index = values.findIndex(
-    (row) => String(row[0]).trim().toLowerCase() === wanted,
-  );
-
-  if (index === -1) {
-    throw apiError_("NOT_FOUND", "Username not found.");
-  }
-  if (typeof values[index][1] !== "boolean") {
-    throw apiError_("INVALID_DATA", "The username has no Boolean value.");
-  }
-
-  return {
-    sheet: sheet,
-    username: String(values[index][0]),
-    enabled: values[index][1],
-    rowNumber: APP_CONFIG.firstDataRow + index,
-  };
-}
-
-function toggleUser_(username) {
+function checkTask_(userID, task) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) {
     throw apiError_("BUSY", "The service is busy. Try again.");
   }
 
   try {
-    const cache = CacheService.getScriptCache();
-    const cacheKey = "toggle:" + digest_(username.toLowerCase());
-    if (cache.get(cacheKey)) {
-      throw apiError_(
-        "RATE_LIMITED",
-        "Please wait a few seconds before altering this username again.",
-      );
+    const sheet = getSheet_();
+    assertSchema_(sheet);
+    if (
+      userID < APP_CONFIG.firstDataRow ||
+      userID >= APP_CONFIG.firstDataRow + APP_CONFIG.maximumDataRows
+    ) {
+      throw apiError_("USER_NOT_FOUND", "userID not founded");
     }
 
-    const user = findUser_(username);
-    user.enabled = !user.enabled;
-    user.sheet.getRange(user.rowNumber, 2).setValue(user.enabled);
+    const name = String(sheet.getRange(userID, 1).getValue()).trim();
+    if (!name) {
+      throw apiError_("USER_NOT_FOUND", "userID not founded");
+    }
+
+    const taskColumn = TASKS.indexOf(task) + 3;
+    const cell = sheet.getRange(userID, taskColumn);
+    cell.setValue(true);
     SpreadsheetApp.flush();
-    cache.put(cacheKey, "1", APP_CONFIG.toggleCooldownSeconds);
-    return user;
+
+    return {
+      ok: true,
+      name: name,
+      task: task,
+      enabled: true,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function registerUser_(name, property) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    throw apiError_("BUSY", "The service is busy. Try again.");
+  }
+
+  try {
+    const sheet = getSheet_();
+    assertSchema_(sheet);
+    const names = sheet
+      .getRange(
+        APP_CONFIG.firstDataRow,
+        1,
+        APP_CONFIG.maximumDataRows,
+        1,
+      )
+      .getValues()
+      .map(function (row) {
+        return String(row[0]).trim();
+      });
+    const normalizedName = name.toLowerCase();
+
+    if (
+      names.some(function (existingName) {
+        return existingName.toLowerCase() === normalizedName;
+      })
+    ) {
+      throw apiError_("DUPLICATE_NAME", "name already registered");
+    }
+
+    const emptyIndex = names.findIndex(function (existingName) {
+      return !existingName;
+    });
+    if (emptyIndex === -1) {
+      throw apiError_("SHEET_FULL", "registration is full");
+    }
+
+    const userID = APP_CONFIG.firstDataRow + emptyIndex;
+    const values = [[name, property].concat(TASKS.map(function () {
+      return false;
+    }))];
+    sheet.getRange(userID, 1, 1, 2 + TASKS.length).setValues(values);
+
+    const propertyRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(PROPERTIES, true)
+      .setAllowInvalid(false)
+      .build();
+    const checkboxRule = SpreadsheetApp.newDataValidation()
+      .requireCheckbox()
+      .setAllowInvalid(false)
+      .build();
+    sheet.getRange(userID, 2).setDataValidation(propertyRule);
+    sheet
+      .getRange(userID, 3, 1, TASKS.length)
+      .setDataValidations([TASKS.map(function () {
+        return checkboxRule;
+      })]);
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      name: name,
+      property: property,
+      userID: userID,
+    };
   } finally {
     lock.releaseLock();
   }
@@ -110,28 +174,58 @@ function getSheet_() {
   const spreadsheet = SpreadsheetApp.openById(APP_CONFIG.spreadsheetId);
   const sheet = spreadsheet.getSheetByName(APP_CONFIG.sheetName);
   if (!sheet) {
-    throw apiError_("CONFIGURATION_ERROR", "The configured sheet is missing.");
+    throw apiError_("CONFIGURATION_ERROR", "sheet not founded");
   }
   return sheet;
 }
 
-function publicUser_(user) {
-  return {
-    ok: true,
-    username: user.username,
-    enabled: user.enabled,
-  };
+function assertSchema_(sheet) {
+  const expected = ["name", "property"].concat(TASKS);
+  const actual = sheet
+    .getRange(1, 1, 1, expected.length)
+    .getValues()[0]
+    .map(function (value) {
+      return String(value).trim();
+    });
+  if (actual.join("\n") !== expected.join("\n")) {
+    throw apiError_("CONFIGURATION_ERROR", "sheet schema not founded");
+  }
 }
 
-function validateUsername_(value) {
-  const username = String(value || "").trim();
-  if (!/^[A-Za-z0-9._-]{1,64}$/.test(username)) {
-    throw apiError_(
-      "INVALID_USERNAME",
-      "Enter a username using letters, numbers, dots, underscores, or hyphens.",
-    );
+function validateUserID_(value) {
+  const userID = Number(value);
+  if (!Number.isInteger(userID) || userID < APP_CONFIG.firstDataRow) {
+    throw apiError_("USER_NOT_FOUND", "userID not founded");
   }
-  return username;
+  return userID;
+}
+
+function validateTask_(value) {
+  const task = String(value || "").trim();
+  if (!TASKS.includes(task)) {
+    throw apiError_("TASK_NOT_FOUND", "task not founded");
+  }
+  return task;
+}
+
+function validateName_(value) {
+  const name = String(value || "").trim();
+  if (
+    !name ||
+    name.length > 80 ||
+    /[\u0000-\u001F\u007F]/.test(name)
+  ) {
+    throw apiError_("INVALID_NAME", "name not founded");
+  }
+  return name;
+}
+
+function validateProperty_(value) {
+  const property = String(value || "").trim().toLowerCase();
+  if (!PROPERTIES.includes(property)) {
+    throw apiError_("PROPERTY_NOT_FOUND", "property not founded");
+  }
+  return property;
 }
 
 function validateCallback_(value) {
@@ -142,14 +236,6 @@ function validateCallback_(value) {
     return "__invalidJsonpCallback";
   }
   return callback;
-}
-
-function digest_(value) {
-  const bytes = Utilities.computeDigest(
-    Utilities.DigestAlgorithm.SHA_256,
-    value,
-  );
-  return Utilities.base64EncodeWebSafe(bytes).slice(0, 32);
 }
 
 function apiError_(code, message) {

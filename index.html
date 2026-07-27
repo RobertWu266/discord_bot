@@ -3,38 +3,48 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Look up and toggle a Boolean value in Google Sheets.">
-    <title>Username Status</title>
+    <meta name="description" content="Register users and check Google Sheet tasks.">
+    <title>Task Check-in</title>
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./app.js"></script>
   </head>
   <body>
     <main class="card">
-      <h1>Username status</h1>
-      <p class="intro">Check a username and alter its Boolean value.</p>
+      <h1 id="page-title">Loading…</h1>
+      <p id="intro" class="intro">Loading…</p>
 
-      <form id="lookup-form" hidden>
-        <label for="username">Username</label>
-        <div class="input-row">
+      <section id="register-mode" hidden>
+        <form id="register-form">
+          <label for="name">Name</label>
           <input
-            id="username"
-            name="username"
+            id="name"
+            name="name"
             type="text"
-            autocomplete="off"
+            autocomplete="name"
+            maxlength="80"
             required
-            placeholder="luna_river"
           >
-          <button id="check" type="submit">Check</button>
-        </div>
-      </form>
 
-      <section class="answer" aria-live="polite">
-        <span class="answer-label">Result</span>
-        <strong id="result">—</strong>
+          <label for="property">Property</label>
+          <select id="property" name="property" required>
+            <option value="brother">brother</option>
+            <option value="sister">sister</option>
+            <option value="male">male</option>
+            <option value="female">female</option>
+          </select>
+
+          <button id="register-submit" type="submit">Register</button>
+        </form>
+
+        <div id="task-links" class="task-links" aria-live="polite"></div>
       </section>
 
-      <button id="alter" class="alter" type="button" hidden>Alter</button>
-      <p id="status" class="status" role="status">Loading…</p>
+      <section id="check-mode" class="check-mode" hidden>
+        <span>Task</span>
+        <strong id="check-task"></strong>
+      </section>
+
+      <p id="status" class="status" role="status"></p>
     </main>
   </body>
 </html>

@@ -18,7 +18,7 @@ body {
 }
 
 .card {
-  width: min(100%, 28rem);
+  width: min(100%, 38rem);
   padding: 2rem;
   background: #fff;
   border: 1px solid #dfe3e8;
@@ -37,38 +37,35 @@ h1 {
 }
 
 form {
-  margin-top: 1.5rem;
+  display: grid;
+  gap: 0.65rem;
 }
 
 label,
-.answer-label {
-  display: block;
-  margin-bottom: 0.45rem;
+.check-mode span {
   color: #5f6368;
   font-size: 0.85rem;
   font-weight: 650;
 }
 
-.input-row {
-  display: flex;
-  gap: 0.5rem;
-}
-
 input,
+select,
 button {
+  width: 100%;
   min-height: 2.75rem;
   border-radius: 0.45rem;
   font: inherit;
 }
 
-input {
-  width: 100%;
-  min-width: 0;
+input,
+select {
   padding: 0.65rem 0.8rem;
   border: 1px solid #aeb4ba;
+  background: #fff;
 }
 
 button {
+  margin-top: 0.35rem;
   padding: 0.65rem 1rem;
   border: 0;
   background: #1a73e8;
@@ -86,38 +83,48 @@ button:disabled {
   opacity: 0.55;
 }
 
-.answer {
-  margin-top: 1.5rem;
+.check-mode {
+  display: grid;
+  gap: 0.4rem;
   padding: 1rem;
   border: 1px solid #dfe3e8;
   border-radius: 0.45rem;
   background: #f8fafd;
 }
 
-#result {
-  font-size: 1.4rem;
+.check-mode[hidden] {
+  display: none;
 }
 
-#result[data-value="true"] {
-  color: #137333;
+.check-mode strong {
+  overflow-wrap: anywhere;
+  font-size: 1.25rem;
 }
 
-#result[data-value="false"],
-#result[data-value="missing"] {
-  color: #b3261e;
+.task-links {
+  margin-top: 1.5rem;
 }
 
-.alter {
-  width: 100%;
-  margin-top: 0.75rem;
-  background: #5f6368;
+.task-link {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 1.25rem;
+}
+
+.task-link strong {
+  overflow-wrap: anywhere;
+}
+
+.task-link a {
+  overflow-wrap: anywhere;
+  color: #1558b0;
 }
 
 .status {
   min-height: 1.25rem;
   margin: 1rem 0 0;
   color: #5f6368;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
 }
 
 .status[data-kind="success"] {
@@ -131,10 +138,5 @@ button:disabled {
 @media (max-width: 28rem) {
   .card {
     padding: 1.25rem;
-  }
-
-  .input-row {
-    align-items: stretch;
-    flex-direction: column;
   }
 }
