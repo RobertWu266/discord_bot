@@ -38,8 +38,8 @@ The user enters a name and one property: `brother`, `sister`, `male`, or
 `female`. The backend writes the first empty row and uses that row number as the
 private implementation value for `userID`. The page does not print the ID by
 itself; it prints each Chinese task name and its complete task URL, separated by
-a blank line. Each URL has a **Copy** button that changes to **Copied** after a
-successful clipboard write.
+a blank line. One **Copy** button after the complete output copies all six task
+names, URLs, and blank lines together, then changes to **Copied**.
 
 ## Sheet schema
 

@@ -62,3 +62,9 @@ export function buildTaskLinks(siteBaseUrl, userID) {
     url: `${base}userID=${userID}#task=${key}`,
   }));
 }
+
+export function formatTaskOutput(links) {
+  return links
+    .map(({ label, url }) => `${label}\n${url}`)
+    .join("\n\n");
+}

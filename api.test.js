@@ -5,7 +5,12 @@ import {
 } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { BackendClient, buildRequestUrl, validateBackendUrl } from "./api.js";
 import { copyText } from "./clipboard.js";
-import { buildTaskLinks, parseRoute, TASKS } from "./routes.js";
+import {
+  buildTaskLinks,
+  formatTaskOutput,
+  parseRoute,
+  TASKS,
+} from "./routes.js";
 
 const BACKEND_URL =
   "https://script.google.com/macros/s/example-deployment-id/exec";
@@ -158,9 +163,10 @@ Deno.test("surfaces backend validation errors", async () => {
   );
 });
 
-Deno.test("copies a generated task URL", async () => {
+Deno.test("copies all task labels and URLs as one output", async () => {
   let copiedValue = "";
-  await copyText(`${SITE_URL}userID=12#task=preach`, {
+  const output = formatTaskOutput(buildTaskLinks(SITE_URL, 12));
+  await copyText(output, {
     navigatorImpl: {
       clipboard: {
         writeText: (value) => {
@@ -171,5 +177,26 @@ Deno.test("copies a generated task URL", async () => {
     },
     documentImpl: {},
   });
-  assertEquals(copiedValue, `${SITE_URL}userID=12#task=preach`);
+  assertEquals(
+    copiedValue,
+    [
+      "晨興",
+      `${SITE_URL}userID=12#task=morning_revival`,
+      "",
+      "晚上生命讀經",
+      `${SITE_URL}userID=12#task=night_life_study`,
+      "",
+      "早上生命讀經",
+      `${SITE_URL}userID=12#task=morning_life_study`,
+      "",
+      "家聚會",
+      `${SITE_URL}userID=12#task=home_meeting`,
+      "",
+      "傳福音",
+      `${SITE_URL}userID=12#task=preach`,
+      "",
+      "主日_僅限小羊",
+      `${SITE_URL}userID=12#task=sunday_meeting`,
+    ].join("\n"),
+  );
 });
