@@ -231,19 +231,30 @@ function recordDailyCountForDate_(dateKey, resetTaskCheckboxes) {
         2 + TASKS.length,
       )
       .getValues();
-    const snapshot = summarizeDailyRows_(rows);
+    const snapshots = summarizeDailyRowsByProperty_(rows);
     const dailyCountSheet = getDailyCountSheet_();
     assertDailyCountSchema_(dailyCountSheet);
-    const targetRow = findDailyCountRow_(dailyCountSheet, dateKey);
+    const targetRow = findDailyCountStartRow_(dailyCountSheet, dateKey);
     const dateValue = new Date(dateKey + "T00:00:00+08:00");
+    const dailyRows = snapshots.map(function (snapshot) {
+      return [
+        dateValue,
+        snapshot.property,
+        snapshot.totalNames,
+      ].concat(snapshot.taskCounts);
+    });
 
     dailyCountSheet
-      .getRange(targetRow, 1, 1, 2 + TASKS.length)
-      .setValues([[
-        dateValue,
-        snapshot.totalNames,
-      ].concat(snapshot.taskCounts)]);
-    dailyCountSheet.getRange(targetRow, 1).setNumberFormat("yyyy-mm-dd");
+      .getRange(
+        targetRow,
+        1,
+        PROPERTIES.length,
+        3 + TASKS.length,
+      )
+      .setValues(dailyRows);
+    dailyCountSheet
+      .getRange(targetRow, 1, PROPERTIES.length, 1)
+      .setNumberFormat("MMdd");
     SpreadsheetApp.flush();
 
     if (resetTaskCheckboxes) {
@@ -260,9 +271,8 @@ function recordDailyCountForDate_(dateKey, resetTaskCheckboxes) {
 
     return {
       date: dateKey,
-      totalNames: snapshot.totalNames,
-      taskCounts: snapshot.taskCounts,
-      row: targetRow,
+      groups: snapshots,
+      startRow: targetRow,
       checkboxesCleared: Boolean(resetTaskCheckboxes),
     };
   } finally {
@@ -310,42 +320,73 @@ function scheduleNextDailyCountTrigger_() {
   };
 }
 
-function summarizeDailyRows_(rows) {
-  const taskCounts = TASKS.map(function () {
-    return 0;
+function summarizeDailyRowsByProperty_(rows) {
+  const summaries = {};
+  PROPERTIES.forEach(function (property) {
+    summaries[property] = {
+      property: property,
+      totalNames: 0,
+      taskCounts: TASKS.map(function () {
+        return 0;
+      }),
+    };
   });
-  let totalNames = 0;
 
   rows.forEach(function (row) {
     if (!String(row[0] || "").trim()) {
       return;
     }
 
-    totalNames += 1;
-    taskCounts.forEach(function (_count, index) {
+    const property = String(row[1] || "").trim().toLowerCase();
+    const summary = summaries[property];
+    if (!summary) {
+      throw apiError_(
+        "CONFIGURATION_ERROR",
+        "registered user property not founded",
+      );
+    }
+
+    summary.totalNames += 1;
+    summary.taskCounts.forEach(function (_count, index) {
       if (row[index + 2] === true) {
-        taskCounts[index] += 1;
+        summary.taskCounts[index] += 1;
       }
     });
   });
 
-  return {
-    totalNames: totalNames,
-    taskCounts: taskCounts,
-  };
+  return PROPERTIES.map(function (property) {
+    return summaries[property];
+  });
 }
 
-function findDailyCountRow_(sheet, dateKey) {
+function findDailyCountStartRow_(sheet, dateKey) {
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) {
     return 2;
   }
 
-  const dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-  const existingIndex = dates.findIndex(function (row) {
+  const dateAndProperty = sheet
+    .getRange(2, 1, lastRow - 1, 2)
+    .getValues();
+  const existingIndex = dateAndProperty.findIndex(function (row) {
     return row[0] && formatDateKey_(new Date(row[0])) === dateKey;
   });
-  return existingIndex === -1 ? lastRow + 1 : existingIndex + 2;
+  if (existingIndex === -1) {
+    return lastRow + 1;
+  }
+
+  const existingProperties = dateAndProperty
+    .slice(existingIndex, existingIndex + PROPERTIES.length)
+    .map(function (row) {
+      return String(row[1] || "").trim().toLowerCase();
+    });
+  if (existingProperties.join("\n") !== PROPERTIES.join("\n")) {
+    throw apiError_(
+      "CONFIGURATION_ERROR",
+      "daily count property rows not founded",
+    );
+  }
+  return existingIndex + 2;
 }
 
 function formatDateKey_(date) {
@@ -401,7 +442,7 @@ function assertSchema_(sheet) {
 }
 
 function assertDailyCountSchema_(sheet) {
-  const expected = ["日期", "總人數"].concat(TASKS.map(function (task) {
+  const expected = ["日期", "分類", "總人數"].concat(TASKS.map(function (task) {
     return task.label;
   }));
   const actual = sheet
