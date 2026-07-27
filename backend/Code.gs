@@ -202,6 +202,7 @@ function runDailyCountTrigger() {
   try {
     return recordDailyCountForDate_(
       targetDate || formatDateKey_(new Date()),
+      true,
     );
   } finally {
     properties.deleteProperty(DAILY_COUNT_TARGET_DATE_PROPERTY);
@@ -210,10 +211,10 @@ function runDailyCountTrigger() {
 }
 
 function recordDailyCount() {
-  return recordDailyCountForDate_(formatDateKey_(new Date()));
+  return recordDailyCountForDate_(formatDateKey_(new Date()), false);
 }
 
-function recordDailyCountForDate_(dateKey) {
+function recordDailyCountForDate_(dateKey, resetTaskCheckboxes) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) {
     throw apiError_("BUSY", "The service is busy. Try again.");
@@ -245,11 +246,24 @@ function recordDailyCountForDate_(dateKey) {
     dailyCountSheet.getRange(targetRow, 1).setNumberFormat("yyyy-mm-dd");
     SpreadsheetApp.flush();
 
+    if (resetTaskCheckboxes) {
+      sourceSheet
+        .getRange(
+          APP_CONFIG.firstDataRow,
+          3,
+          APP_CONFIG.maximumDataRows,
+          TASKS.length,
+        )
+        .uncheck();
+      SpreadsheetApp.flush();
+    }
+
     return {
       date: dateKey,
       totalNames: snapshot.totalNames,
       taskCounts: snapshot.taskCounts,
       row: targetRow,
+      checkboxesCleared: Boolean(resetTaskCheckboxes),
     };
   } finally {
     lock.releaseLock();

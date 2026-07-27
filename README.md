@@ -75,7 +75,9 @@ at 23:59 Asia/Taipei time each day. Each row contains:
 
 The task totals count checked boxes only for rows with a registered name. A
 second run on the same date updates the existing row instead of appending a
-duplicate. The snapshot does not clear the source checkboxes. Google can run an
+duplicate. After the scheduled snapshot is saved, the source task checkboxes in
+`C2:H501` are reset to unchecked for the next day. The manual
+`recordDailyCount` function records without clearing them. Google can run an
 Apps Script time trigger slightly after its scheduled time; the trigger is set
 for 23:59 and never intentionally runs early.
 
