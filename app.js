@@ -1,6 +1,6 @@
-import { BackendClient, validateBackendUrl } from "./api.js";
-import { buildTaskLinks, parseRoute } from "./routes.js";
-import { CONFIG } from "./config.js";
+import { BackendClient, validateBackendUrl } from "./api.js?v=3";
+import { buildTaskLinks, parseRoute } from "./routes.js?v=3";
+import { CONFIG } from "./config.js?v=3";
 
 const elements = {
   title: document.querySelector("#page-title"),
@@ -116,4 +116,16 @@ elements.form.addEventListener("submit", async (event) => {
   }
 });
 
-globalThis.addEventListener("load", initialize);
+function start() {
+  initialize().catch((error) => {
+    showError(
+      error instanceof Error ? error.message : "Page initialization failed.",
+    );
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", start, { once: true });
+} else {
+  start();
+}
