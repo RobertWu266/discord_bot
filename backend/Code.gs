@@ -1,9 +1,14 @@
 const APP_CONFIG = Object.freeze({
   spreadsheetId: "1vRbaX8DO7dN-N7QHP9FlIE4KiHn9KjYaVfbAseKoqmU",
   sheetName: "Sheet1",
+  dailyCountSpreadsheetId: "1kRJeaoRCQsv0pIBPkh3tH0vHG8HHbk1HUeLgubS3L7I",
+  dailyCountSheetName: "每日統計",
+  timeZone: "Asia/Taipei",
   firstDataRow: 2,
   maximumDataRows: 500,
 });
+
+const DAILY_COUNT_TARGET_DATE_PROPERTY = "dailyCountTargetDate";
 
 const TASKS = Object.freeze([
   Object.freeze({ key: "morning_revival", label: "晨興" }),
@@ -173,11 +178,187 @@ function registerUser_(name, property) {
   }
 }
 
+function setupDailyCountTrigger() {
+  assertSchema_(getSheet_());
+  assertDailyCountSchema_(getDailyCountSheet_());
+
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === "runDailyCountTrigger") {
+      ScriptApp.deleteTrigger(trigger);
+    }
+  });
+
+  PropertiesService.getScriptProperties()
+    .deleteProperty(DAILY_COUNT_TARGET_DATE_PROPERTY);
+  return scheduleNextDailyCountTrigger_();
+}
+
+function runDailyCountTrigger() {
+  const properties = PropertiesService.getScriptProperties();
+  const targetDate = properties.getProperty(
+    DAILY_COUNT_TARGET_DATE_PROPERTY,
+  );
+
+  try {
+    return recordDailyCountForDate_(
+      targetDate || formatDateKey_(new Date()),
+    );
+  } finally {
+    properties.deleteProperty(DAILY_COUNT_TARGET_DATE_PROPERTY);
+    scheduleNextDailyCountTrigger_();
+  }
+}
+
+function recordDailyCount() {
+  return recordDailyCountForDate_(formatDateKey_(new Date()));
+}
+
+function recordDailyCountForDate_(dateKey) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    throw apiError_("BUSY", "The service is busy. Try again.");
+  }
+
+  try {
+    const sourceSheet = getSheet_();
+    assertSchema_(sourceSheet);
+    const rows = sourceSheet
+      .getRange(
+        APP_CONFIG.firstDataRow,
+        1,
+        APP_CONFIG.maximumDataRows,
+        2 + TASKS.length,
+      )
+      .getValues();
+    const snapshot = summarizeDailyRows_(rows);
+    const dailyCountSheet = getDailyCountSheet_();
+    assertDailyCountSchema_(dailyCountSheet);
+    const targetRow = findDailyCountRow_(dailyCountSheet, dateKey);
+    const dateValue = new Date(dateKey + "T00:00:00+08:00");
+
+    dailyCountSheet
+      .getRange(targetRow, 1, 1, 2 + TASKS.length)
+      .setValues([[
+        dateValue,
+        snapshot.totalNames,
+      ].concat(snapshot.taskCounts)]);
+    dailyCountSheet.getRange(targetRow, 1).setNumberFormat("yyyy-mm-dd");
+    SpreadsheetApp.flush();
+
+    return {
+      date: dateKey,
+      totalNames: snapshot.totalNames,
+      taskCounts: snapshot.taskCounts,
+      row: targetRow,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function scheduleNextDailyCountTrigger_() {
+  const now = new Date();
+  const localDateParts = Utilities
+    .formatDate(now, APP_CONFIG.timeZone, "yyyy,MM,dd")
+    .split(",")
+    .map(Number);
+  let nextRun = new Date(Date.UTC(
+    localDateParts[0],
+    localDateParts[1] - 1,
+    localDateParts[2],
+    15,
+    59,
+  ));
+
+  if (nextRun.getTime() <= now.getTime()) {
+    nextRun = new Date(nextRun.getTime() + 24 * 60 * 60 * 1000);
+  }
+
+  const targetDate = Utilities.formatDate(
+    nextRun,
+    APP_CONFIG.timeZone,
+    "yyyy-MM-dd",
+  );
+  PropertiesService.getScriptProperties().setProperty(
+    DAILY_COUNT_TARGET_DATE_PROPERTY,
+    targetDate,
+  );
+  const trigger = ScriptApp
+    .newTrigger("runDailyCountTrigger")
+    .timeBased()
+    .at(nextRun)
+    .create();
+
+  return {
+    targetDate: targetDate,
+    scheduledFor: nextRun.toISOString(),
+    triggerId: trigger.getUniqueId(),
+  };
+}
+
+function summarizeDailyRows_(rows) {
+  const taskCounts = TASKS.map(function () {
+    return 0;
+  });
+  let totalNames = 0;
+
+  rows.forEach(function (row) {
+    if (!String(row[0] || "").trim()) {
+      return;
+    }
+
+    totalNames += 1;
+    taskCounts.forEach(function (_count, index) {
+      if (row[index + 2] === true) {
+        taskCounts[index] += 1;
+      }
+    });
+  });
+
+  return {
+    totalNames: totalNames,
+    taskCounts: taskCounts,
+  };
+}
+
+function findDailyCountRow_(sheet, dateKey) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    return 2;
+  }
+
+  const dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  const existingIndex = dates.findIndex(function (row) {
+    return row[0] && formatDateKey_(new Date(row[0])) === dateKey;
+  });
+  return existingIndex === -1 ? lastRow + 1 : existingIndex + 2;
+}
+
+function formatDateKey_(date) {
+  return Utilities.formatDate(date, APP_CONFIG.timeZone, "yyyy-MM-dd");
+}
+
 function getSheet_() {
   const spreadsheet = SpreadsheetApp.openById(APP_CONFIG.spreadsheetId);
   const sheet = spreadsheet.getSheetByName(APP_CONFIG.sheetName);
   if (!sheet) {
     throw apiError_("CONFIGURATION_ERROR", "sheet not founded");
+  }
+  return sheet;
+}
+
+function getDailyCountSheet_() {
+  const spreadsheet = SpreadsheetApp.openById(
+    APP_CONFIG.dailyCountSpreadsheetId,
+  );
+  const sheet = spreadsheet.getSheetByName(
+    APP_CONFIG.dailyCountSheetName,
+  );
+  if (!sheet) {
+    throw apiError_(
+      "CONFIGURATION_ERROR",
+      "daily count sheet not founded",
+    );
   }
   return sheet;
 }
@@ -202,6 +383,24 @@ function assertSchema_(sheet) {
     serialized !== chineseHeaders.join("\n")
   ) {
     throw apiError_("CONFIGURATION_ERROR", "sheet schema not founded");
+  }
+}
+
+function assertDailyCountSchema_(sheet) {
+  const expected = ["日期", "總人數"].concat(TASKS.map(function (task) {
+    return task.label;
+  }));
+  const actual = sheet
+    .getRange(1, 1, 1, expected.length)
+    .getValues()[0]
+    .map(function (value) {
+      return String(value).trim();
+    });
+  if (actual.join("\n") !== expected.join("\n")) {
+    throw apiError_(
+      "CONFIGURATION_ERROR",
+      "daily count schema not founded",
+    );
   }
 }
 
