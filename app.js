@@ -1,6 +1,7 @@
-import { BackendClient, validateBackendUrl } from "./api.js?v=3";
-import { buildTaskLinks, parseRoute } from "./routes.js?v=3";
-import { CONFIG } from "./config.js?v=3";
+import { BackendClient, validateBackendUrl } from "./api.js?v=4";
+import { copyText } from "./clipboard.js?v=4";
+import { buildTaskLinks, parseRoute } from "./routes.js?v=4";
+import { CONFIG } from "./config.js?v=4";
 
 const elements = {
   title: document.querySelector("#page-title"),
@@ -33,18 +34,37 @@ function showError(message) {
 
 function renderLinks(userID) {
   elements.links.replaceChildren();
-  for (const { task, url } of buildTaskLinks(CONFIG.siteBaseUrl, userID)) {
+  for (const { label, url } of buildTaskLinks(CONFIG.siteBaseUrl, userID)) {
     const item = document.createElement("div");
     item.className = "task-link";
 
     const name = document.createElement("strong");
-    name.textContent = task;
+    name.textContent = label;
+
+    const controls = document.createElement("div");
+    controls.className = "task-link-controls";
 
     const link = document.createElement("a");
     link.href = url;
     link.textContent = url;
 
-    item.append(name, link);
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "copy-button";
+    copy.textContent = "Copy";
+    copy.addEventListener("click", async () => {
+      copy.disabled = true;
+      try {
+        await copyText(url);
+        copy.textContent = "Copied";
+      } catch (error) {
+        copy.disabled = false;
+        setStatus(error.message, "error");
+      }
+    });
+
+    controls.append(link, copy);
+    item.append(name, controls);
     elements.links.append(item);
   }
 }
@@ -63,12 +83,15 @@ async function runCheck(route) {
   elements.intro.hidden = true;
   elements.register.hidden = true;
   elements.check.hidden = false;
-  elements.checkTask.textContent = route.task;
+  elements.checkTask.textContent = route.taskLabel;
   setStatus("Checking…");
 
   try {
     const result = await client.check(route.userID, route.task);
-    setStatus(`${result.task} checked for ${result.name}.`, "success");
+    setStatus(
+      `${result.taskLabel ?? route.taskLabel} checked for ${result.name}.`,
+      "success",
+    );
   } catch (error) {
     showError(error.message);
   }

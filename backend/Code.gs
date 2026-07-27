@@ -6,12 +6,12 @@ const APP_CONFIG = Object.freeze({
 });
 
 const TASKS = Object.freeze([
-  "morning_revival",
-  "night_life_study",
-  "morning_life_study",
-  "home_meeting",
-  "preach",
-  "sunday_meeting",
+  Object.freeze({ key: "morning_revival", label: "晨興" }),
+  Object.freeze({ key: "night_life_study", label: "晚上生命讀經" }),
+  Object.freeze({ key: "morning_life_study", label: "早上生命讀經" }),
+  Object.freeze({ key: "home_meeting", label: "家聚會" }),
+  Object.freeze({ key: "preach", label: "傳福音" }),
+  Object.freeze({ key: "sunday_meeting", label: "主日_僅限小羊" }),
 ]);
 
 const PROPERTIES = Object.freeze([
@@ -84,7 +84,9 @@ function checkTask_(userID, task) {
       throw apiError_("USER_NOT_FOUND", "userID not founded");
     }
 
-    const taskColumn = TASKS.indexOf(task) + 3;
+    const taskColumn = TASKS.findIndex(function (candidate) {
+      return candidate.key === task.key;
+    }) + 3;
     const cell = sheet.getRange(userID, taskColumn);
     cell.setValue(true);
     SpreadsheetApp.flush();
@@ -92,7 +94,8 @@ function checkTask_(userID, task) {
     return {
       ok: true,
       name: name,
-      task: task,
+      task: task.key,
+      taskLabel: task.label,
       enabled: true,
     };
   } finally {
@@ -180,14 +183,24 @@ function getSheet_() {
 }
 
 function assertSchema_(sheet) {
-  const expected = ["name", "property"].concat(TASKS);
+  const prefix = ["name", "property"];
+  const englishHeaders = prefix.concat(TASKS.map(function (task) {
+    return task.key;
+  }));
+  const chineseHeaders = prefix.concat(TASKS.map(function (task) {
+    return task.label;
+  }));
   const actual = sheet
-    .getRange(1, 1, 1, expected.length)
+    .getRange(1, 1, 1, englishHeaders.length)
     .getValues()[0]
     .map(function (value) {
       return String(value).trim();
     });
-  if (actual.join("\n") !== expected.join("\n")) {
+  const serialized = actual.join("\n");
+  if (
+    serialized !== englishHeaders.join("\n") &&
+    serialized !== chineseHeaders.join("\n")
+  ) {
     throw apiError_("CONFIGURATION_ERROR", "sheet schema not founded");
   }
 }
@@ -201,8 +214,11 @@ function validateUserID_(value) {
 }
 
 function validateTask_(value) {
-  const task = String(value || "").trim();
-  if (!TASKS.includes(task)) {
+  const taskKey = String(value || "").trim();
+  const task = TASKS.find(function (candidate) {
+    return candidate.key === taskKey;
+  });
+  if (!task) {
     throw apiError_("TASK_NOT_FOUND", "task not founded");
   }
   return task;
