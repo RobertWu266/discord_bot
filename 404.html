@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Register users and check Google Sheet tasks.">
+    <title>Task Check-in</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main class="card">
+      <h1 id="page-title">Loading…</h1>
+      <p id="intro" class="intro">Loading…</p>
+
+      <section id="register-mode" hidden>
+        <form id="register-form">
+          <label for="name">Name</label>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            autocomplete="name"
+            maxlength="80"
+            required
+          >
+
+          <label for="property">Property</label>
+          <select id="property" name="property" required>
+            <option value="brother">brother</option>
+            <option value="sister">sister</option>
+            <option value="male">male</option>
+            <option value="female">female</option>
+          </select>
+
+          <button id="register-submit" type="submit">Register</button>
+        </form>
+
+        <div id="task-links" class="task-links" aria-live="polite"></div>
+      </section>
+
+      <section id="check-mode" class="check-mode" hidden>
+        <span>Task</span>
+        <strong id="check-task"></strong>
+      </section>
+
+      <p id="status" class="status" role="status"></p>
+    </main>
+  </body>
+</html>
